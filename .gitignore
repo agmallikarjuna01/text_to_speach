@@ -1,3 +1,4 @@
 __pycache__/
 *.py[cod]
 output.mp3
+visitor_count.txt

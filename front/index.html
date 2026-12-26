@@ -50,6 +50,27 @@
             margin-bottom: 76px;
         }
 
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 18px;
+        }
+
+        .audience-stats {
+            display: flex;
+            gap: 14px;
+            color: var(--muted);
+            font: 12px Arial, sans-serif;
+        }
+
+        .audience-stats span {
+            white-space: nowrap;
+        }
+
+        .audience-stats strong {
+            color: var(--ink);
+        }
+
         .brand {
             display: flex;
             gap: 12px;
@@ -243,6 +264,8 @@
         @media (max-width: 720px) {
             .shell { width: min(100% - 28px, 520px); padding-top: 20px; }
             header { margin-bottom: 50px; }
+            .header-actions { align-items: flex-end; flex-direction: column-reverse; gap: 8px; }
+            .audience-stats { gap: 8px; font-size: 11px; }
             .workspace { grid-template-columns: 1fr; }
             .panel { padding: 22px; }
             .result-panel { min-height: 260px; }
@@ -254,7 +277,13 @@
     <main class="shell">
         <header>
             <div class="brand"><span class="brand-mark">V</span><span>Vocalis</span></div>
-            <span class="eyebrow">Text to voice</span>
+            <div class="header-actions">
+                <div class="audience-stats" aria-label="Site visitor statistics">
+                    <span>Total visitors: <strong id="totalVisitors">0</strong></span>
+                    <span>Live users: <strong id="liveUsers">0</strong></span>
+                </div>
+                <span class="eyebrow">Text to voice</span>
+            </div>
         </header>
 
         <section class="hero">
@@ -297,6 +326,40 @@
         const textInput = document.getElementById("name");
         const status = document.getElementById("status");
         const button = document.getElementById("convertButton");
+        const totalVisitors = document.getElementById("totalVisitors");
+        const liveUsers = document.getElementById("liveUsers");
+
+        async function refreshStats() {
+            try {
+                const response = await fetch("/api/stats", { cache: "no-store" });
+                if (!response.ok) return;
+                const stats = await response.json();
+                totalVisitors.textContent = stats.total_visitors.toLocaleString();
+                liveUsers.textContent = stats.live_users.toLocaleString();
+            } catch (_) {
+                // Statistics are informational and should not interrupt text-to-speech use.
+            }
+        }
+
+        async function sendHeartbeat() {
+            try {
+                const response = await fetch("/api/heartbeat", {
+                    method: "POST",
+                    keepalive: true,
+                });
+                if (!response.ok) return;
+                const stats = await response.json();
+                totalVisitors.textContent = stats.total_visitors.toLocaleString();
+                liveUsers.textContent = stats.live_users.toLocaleString();
+            } catch (_) {
+                // The next polling interval will retry automatically.
+            }
+        }
+
+        sendHeartbeat();
+        refreshStats();
+        setInterval(sendHeartbeat, 30000);
+        setInterval(refreshStats, 15000);
 
         fileInput.addEventListener("change", () => {
             fileName.textContent = fileInput.files[0]?.name || "No document selected";
