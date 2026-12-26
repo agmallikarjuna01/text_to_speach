@@ -333,11 +333,20 @@
             try {
                 const response = await fetch("/api/convert", { method: "POST", body: formData });
                 if (!response.ok) {
-                    const error = await response.json();
-                    throw new Error(error.error || "Unable to create audio.");
+                    let message = "Unable to create audio.";
+                    try {
+                        const error = await response.json();
+                        message = error.error || message;
+                    } catch (_) {
+                        message = `Unable to create audio (${response.status}).`;
+                    }
+                    throw new Error(message);
                 }
 
                 const audio = document.getElementById("audio");
+                if (audio.src && audio.src.startsWith("blob:")) {
+                    URL.revokeObjectURL(audio.src);
+                }
                 audio.src = URL.createObjectURL(await response.blob());
                 audio.hidden = false;
                 document.getElementById("resultTitle").textContent = "Ready to listen.";
@@ -354,38 +363,3 @@
     </script>
 </body>
 </html>
-<script>
-async function processData() {
-
-    const name = document.getElementById("name").value;
-    const file = document.getElementById("file").files[0];
-    const formData = new FormData();
-
-    if (file) {
-        formData.append("file", file);
-    } else {
-        formData.append("name", name);
-    }
-
-    const response = await fetch("http://127.0.0.1:5000/api/convert", {
-        method: "POST",
-        body: formData
-    });
-
-    if (!response.ok) {
-        const error = await response.json();
-        document.getElementById("result").innerText = error.error || "Unable to create audio.";
-        return;
-    }
-
-    const audioBlob = await response.blob();
-    const audio = document.getElementById("audio");
-    audio.src = URL.createObjectURL(audioBlob);
-    audio.hidden = false;
-    await audio.play();
-}
-
-</script>
-
-<p id="result"></p>
-<audio id="audio" controls hidden></audio>
